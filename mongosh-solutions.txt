@@ -1,0 +1,110 @@
+Assignment 7 - MongoDB Shell Solutions
+Run these commands in mongosh after selecting the assignment database.
+
+use books_db
+
+1. Explicit books collection with a non-empty title validator
+db.createCollection("books", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["title"],
+      properties: {
+        title: { bsonType: "string", minLength: 1 }
+      }
+    }
+  }
+})
+
+2. Implicitly create authors by inserting a document
+db.authors.insertOne({ name: "Author1", nationality: "British" })
+
+3. Capped logs collection with a 1 MB size limit
+db.createCollection("logs", { capped: true, size: 1024 * 1024 })
+
+4. Ascending index on books.title
+db.books.createIndex({ title: 1 })
+
+5. Insert one book
+db.books.insertOne({
+  title: "Book1",
+  author: "Ali",
+  year: NumberInt(1937),
+  genres: ["Fantasy", "Adventure"]
+})
+
+6. Insert at least three books
+db.books.insertMany([
+  { title: "Future", author: "George Orwell", year: NumberInt(2020), genres: ["Science Fiction"] },
+  { title: "To Kill a Mockingbird", author: "Harper Lee", year: NumberInt(1960), genres: ["Classic", "Fiction"] },
+  { title: "Brave New World", author: "Aldous Huxley", year: NumberInt(2006), genres: ["Dystopian", "Science Fiction"] }
+])
+
+7. Insert a log. Replace the sample ObjectId with an existing books._id to enable the lookup in question 19.
+db.logs.insertOne({
+  book_id: ObjectId("64b5c2d8a123456ef8914000"),
+  action: "borrowed"
+})
+
+8. Change Future's year to 2022
+db.books.updateOne({ title: "Future" }, { $set: { year: NumberInt(2022) } })
+
+9. Find the book titled Brave New World
+db.books.findOne({ title: "Brave New World" })
+
+10. Find books published from 1990 through 2010, inclusive
+db.books.find({ year: { $gte: 1990, $lte: 2010 } })
+
+11. Find books whose genres array includes Science Fiction
+db.books.find({ genres: "Science Fiction" })
+
+12. Skip the first two books, sort by year descending, and return the next three
+db.books.find().sort({ year: -1 }).skip(2).limit(3)
+
+13. Find books whose year is stored as BSON int32
+db.books.find({ year: { $type: "int" } })
+
+14. Exclude books containing either Horror or Science Fiction in genres
+db.books.find({ genres: { $nin: ["Horror", "Science Fiction"] } })
+
+15. Delete books published before the supplied year (example: 2000)
+db.books.deleteMany({ year: { $lt: 2000 } })
+
+16. Aggregate books published after 2000 and sort by year descending
+db.books.aggregate([
+  { $match: { year: { $gt: 2000 } } },
+  { $sort: { year: -1 } }
+])
+
+17. Aggregate books after 2000 and return only title, author, and year
+db.books.aggregate([
+  { $match: { year: { $gt: 2000 } } },
+  { $project: { _id: 0, title: 1, author: 1, year: 1 } }
+])
+
+18. Unwind genres so each genre appears in its own output document
+db.books.aggregate([
+  { $unwind: "$genres" },
+  { $project: { _id: 0, title: 1, genres: 1 } }
+])
+
+19. Join log entries with their matching book details
+db.logs.aggregate([
+  {
+    $lookup: {
+      from: "books",
+      localField: "book_id",
+      foreignField: "_id",
+      as: "book_details"
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      action: 1,
+      "book_details.title": 1,
+      "book_details.author": 1,
+      "book_details.year": 1
+    }
+  }
+])
